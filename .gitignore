@@ -26,6 +26,10 @@ migrate_working_dir/
 # Claude Code — configurações locais
 .claude/
 
+# Variáveis de ambiente locais (contêm chaves secretas)
+dart_defines.json
+dart_defines.*.json
+
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id

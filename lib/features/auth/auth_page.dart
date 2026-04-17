@@ -23,39 +23,75 @@ class _AuthPageState extends State<AuthPage> {
     super.dispose();
   }
 
-  Future<void> _entrar() async {
+  Future<void> _criarConta() async {
+    final email = _emailCtrl.text.trim();
+    final senha = _senhaCtrl.text;
+
+    if (email.isEmpty || senha.isEmpty) {
+      setState(() => _erro = 'Preencha email e senha.');
+      return;
+    }
+    if (senha.length < 6) {
+      setState(() => _erro = 'A senha precisa ter pelo menos 6 caracteres.');
+      return;
+    }
+
     setState(() { _loading = true; _erro = null; });
     try {
-      await SupabaseService.client.auth.signInWithPassword(
-        email: _emailCtrl.text.trim(),
-        password: _senhaCtrl.text,
+      final res = await SupabaseService.client.auth.signUp(
+        email: email,
+        password: senha,
       );
-      if (mounted) context.go('/');
+      debugPrint('signUp result: user=${res.user?.id} session=${res.session}');
+      if (mounted) {
+        if (res.user != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Conta criada! Verifique seu email para confirmar.')),
+          );
+        } else {
+          setState(() => _erro = 'Resposta inesperada do servidor.');
+        }
+      }
     } catch (e) {
-      setState(() => _erro = 'Email ou senha inválidos.');
+      debugPrint('signUp error: $e');
+      setState(() => _erro = _traduzirErro(e.toString()));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  Future<void> _criarConta() async {
+  Future<void> _entrar() async {
+    final email = _emailCtrl.text.trim();
+    final senha = _senhaCtrl.text;
+
+    if (email.isEmpty || senha.isEmpty) {
+      setState(() => _erro = 'Preencha email e senha.');
+      return;
+    }
+
     setState(() { _loading = true; _erro = null; });
     try {
-      await SupabaseService.client.auth.signUp(
-        email: _emailCtrl.text.trim(),
-        password: _senhaCtrl.text,
+      await SupabaseService.client.auth.signInWithPassword(
+        email: email,
+        password: senha,
       );
-      if (mounted) {
-        setState(() => _erro = null);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Conta criada! Verifique seu email.')),
-        );
-      }
+      if (mounted) context.go('/');
     } catch (e) {
-      setState(() => _erro = 'Não foi possível criar a conta.');
+      debugPrint('signIn error: $e');
+      setState(() => _erro = _traduzirErro(e.toString()));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  String _traduzirErro(String raw) {
+    if (raw.contains('Invalid login credentials')) return 'Email ou senha incorretos.';
+    if (raw.contains('Email not confirmed'))       return 'Confirme seu email antes de entrar.';
+    if (raw.contains('User already registered'))   return 'Este email já está cadastrado.';
+    if (raw.contains('Password should be'))        return 'Senha fraca: use ao menos 6 caracteres.';
+    if (raw.contains('Unable to validate'))        return 'Erro de conexão. Verifique sua internet.';
+    if (raw.contains('network'))                   return 'Sem conexão com o servidor.';
+    return 'Erro: $raw';
   }
 
   @override
